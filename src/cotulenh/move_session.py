@@ -18,6 +18,7 @@ from cotulenh.move_apply import (
 from cotulenh.notation import make_san_piece, move_to_san_lan
 from cotulenh.stacking import clone_piece, combine_pieces, flatten_piece
 from cotulenh.types import (
+    CAPTURE_MASK,
     FLAG_CHARS,
     Color,
     InternalMove,
@@ -494,11 +495,11 @@ class MoveSession:
             )
 
         first_move = self.moves[0]
-        state_action = StateUpdateAction(self._game, first_move)
+        has_capture = any(bool(m.flags & CAPTURE_MASK) for m in self.moves)
+        state_action = StateUpdateAction(self._game, first_move, has_capture=has_capture)
         state_action.execute()
 
         command, result = self._generate_commit_data(completed=True)
-        has_capture = any(bool(m.flags & MoveFlag.CAPTURE) for m in self.moves)
         command.add_post_action(state_action)
 
         return CommitData(command=command, result=result, has_capture=has_capture)

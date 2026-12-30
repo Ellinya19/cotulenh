@@ -1,6 +1,6 @@
 # cotulenh
 
-Pure-Python game engine for CoTuLenh (Commander Chess) using only the Python 3.11+ standard library with full static typing (`py.typed`). Ported from [`@cotulenh/core`](https://github.com/mnoyd/cotulenh-monorepo/tree/main/packages/cotulenh/core) with differential-test rule parity.
+Pure-Python game engine for CoTuLenh (Commander Chess) using only the Python 3.11+ standard library with full static typing (`py.typed`). Originally ported from [`@cotulenh/core`](https://github.com/mnoyd/cotulenh-monorepo/tree/main/packages/cotulenh/core), with standard CoTuLenh rule fixes applied in `0.2.0`.
 
 ## Installation
 
@@ -33,6 +33,29 @@ game.undo()
 game.undo()
 print("Restored FEN:", game.fen())
 ```
+
+### Simplified 17-Piece Setup (No Engineers)
+
+Use `SIMPLIFIED_POSITION` (built from `SIMPLIFIED_BOARD_FEN`, omitting both Engineers per side) to start the 17-piece variant:
+
+```python
+from cotulenh import SIMPLIFIED_BOARD_FEN, SIMPLIFIED_POSITION, CoTuLenh
+
+game = CoTuLenh(SIMPLIFIED_POSITION)
+assert game.fen().startswith(SIMPLIFIED_BOARD_FEN)
+```
+
+## Rule Fixes vs. Upstream `@cotulenh/core` (v0.2.0)
+
+Version `0.2.0` corrects standard CoTuLenh rule bugs present in upstream `@cotulenh/core`:
+
+- Threefold repetition compares board placement and active turn only, ignoring `half_moves` and `move_number`.
+- PGN export and validation assign `"1-0"` or `"0-1"` when a game ends by `is_commander_captured()`, rather than `"1/2-1/2"`, and preserve the starting `FEN` header during export.
+- The 50-move clock (`half_moves`) resets on `CAPTURE`, `STAY_CAPTURE`, and `SUICIDE_CAPTURE` (including multi-step deploy captures).
+- `get_attackers` enforces the Missile diagonal range limit (`move_range - 1`), so a non-heroic Missile attacks 1 square diagonally rather than 2.
+- Missile direct fire is blocked by intervening pieces (including Headquarters); Air Force capturing an enemy Air Force must occupy (`CAPTURE` only, no `STAY_CAPTURE`); Navy is blocked by land pieces on shoreline column `c` and river squares `d6–e7`.
+- Flying-general exposure (`_is_commander_exposed`) does not trigger when either Commander is carried inside a Tank, Air Force, Headquarter, or Navy.
+- `set_heroic_status` recalculates air defense zones immediately when an air-defense piece changes heroic status.
 
 ## License and Attribution
 

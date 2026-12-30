@@ -111,6 +111,8 @@ from cotulenh.types import (
     PIECE_TYPES,
     ROLE_TO_SYMBOL,
     ROLES,
+    SIMPLIFIED_BOARD_FEN,
+    SIMPLIFIED_POSITION,
     SQUARE_MAP,
     SYMBOL_TO_ROLE,
     VALID_PIECE_SYMBOLS,
@@ -137,7 +139,7 @@ from cotulenh.types import (
     swap_color,
 )
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "ALL_OFFSETS",
@@ -161,6 +163,8 @@ __all__ = [
     "ROLES",
     "ROLE_TO_SYMBOL",
     "SEVEN_TAG_ROSTER",
+    "SIMPLIFIED_BOARD_FEN",
+    "SIMPLIFIED_POSITION",
     "SQUARE_MAP",
     "SUPPLEMENTAL_TAGS",
     "SYMBOL_TO_ROLE",

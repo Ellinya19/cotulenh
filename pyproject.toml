@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "cotulenh"
-version = "0.1.0"
+version = "0.2.0"
 description = "Pure-Python game engine for CoTuLenh (Commander Chess), ported from @cotulenh/core."
 readme = "README.md"
 requires-python = ">=3.11"

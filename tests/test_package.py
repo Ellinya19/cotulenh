@@ -4,5 +4,6 @@ import cotulenh
 
 
 def test_package_version() -> None:
-    assert isinstance(cotulenh.__version__, str)
-    assert cotulenh.__version__
+    assert cotulenh.__version__ == "0.2.0"
+    assert cotulenh.SIMPLIFIED_BOARD_FEN
+    assert cotulenh.SIMPLIFIED_POSITION

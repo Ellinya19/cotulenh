@@ -83,7 +83,6 @@ class PieceSpecialRules:
     commander_adjacent_capture_only: bool = False
     navy_attack_mechanisms: bool = False
     missile_special_range: bool = False
-    tank_shoot_over_blocking: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,7 +125,6 @@ BASE_MOVEMENT_CONFIG: Final[Mapping[PieceType, PieceMovementConfig]] = MappingPr
             can_move_diagonal=False,
             capture_ignores_piece_blocking=False,
             move_ignores_blocking=False,
-            special_rules=PieceSpecialRules(tank_shoot_over_blocking=True),
         ),
         PieceType.MILITIA: PieceMovementConfig(
             move_range=1,
@@ -153,7 +151,7 @@ BASE_MOVEMENT_CONFIG: Final[Mapping[PieceType, PieceMovementConfig]] = MappingPr
             move_range=2,
             capture_range=2,
             can_move_diagonal=True,
-            capture_ignores_piece_blocking=True,
+            capture_ignores_piece_blocking=False,
             move_ignores_blocking=False,
             special_rules=PieceSpecialRules(missile_special_range=True),
         ),
@@ -239,6 +237,9 @@ def get_commander_exposure_constraints(
 ) -> CommanderConstraints | None:
     if them_commander_sq == -1:
         return None
+    them_piece = game.get(them_commander_sq)
+    if them_piece is None or them_piece.type is not PieceType.COMMANDER:
+        return None
 
     us_rank = rank(us_commander_sq)
     us_file = file(us_commander_sq)
@@ -312,14 +313,8 @@ def _should_block_commander_slide(
     return False
 
 
-def _is_piece_blocking(
-    target_piece: Piece,
-    piece_type: PieceType,
-    move_ignores_blocking: bool,
-) -> bool:
-    if move_ignores_blocking:
-        return False
-    return not (piece_type is PieceType.NAVY and target_piece.type is not PieceType.NAVY)
+def _is_piece_blocking(move_ignores_blocking: bool) -> bool:
+    return not move_ignores_blocking
 
 
 def _should_stop_ray_at_piece(
@@ -406,6 +401,7 @@ def _can_navy_capture_at(current_range: int, target_type: PieceType, capture_ran
 
 def _determine_capture_options(
     piece_type: PieceType,
+    target_piece: Piece,
     to_sq: int,
     stay_mask: bytes,
     is_deploy_move: bool,
@@ -413,6 +409,8 @@ def _determine_capture_options(
     if not stay_mask[to_sq]:
         return False, True
     if piece_type is PieceType.AIR_FORCE and not is_deploy_move:
+        if target_piece.type is PieceType.AIR_FORCE:
+            return True, False
         return True, True
     return True, False
 
@@ -443,7 +441,7 @@ def _handle_capture_logic(
         return
 
     add_normal, add_stay = _determine_capture_options(
-        piece_data.type, to_sq, stay_mask, is_deploy_move
+        piece_data.type, target_piece, to_sq, stay_mask, is_deploy_move
     )
     if add_normal:
         add_move(moves, us, from_sq, to_sq, piece_data, target_piece, MoveFlag.CAPTURE)
@@ -561,7 +559,7 @@ def generate_moves_in_direction(
                             MoveFlag.COMBINATION,
                         )
 
-            if _is_piece_blocking(target_piece, piece_type, move_ignores_blocking):
+            if _is_piece_blocking(move_ignores_blocking):
                 piece_blocked_movement = True
 
             if _should_stop_ray_at_piece(

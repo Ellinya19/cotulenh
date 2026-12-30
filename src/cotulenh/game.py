@@ -200,7 +200,7 @@ class CoTuLenh:
             turn=self._turn,
             half_moves=self._half_moves,
             move_number=self._move_number,
-            fen=self.fen(),
+            fen=self._headers.get("FEN") or self.fen(),
         )
 
     def set_metadata(self, metadata: GameStateMetadata) -> None:
@@ -211,15 +211,24 @@ class CoTuLenh:
         self._headers["FEN"] = metadata.fen
         self._moves_cache.clear()
 
+    @staticmethod
+    def _position_key(fen: str) -> str:
+        tokens = fen.strip().split()
+        if len(tokens) >= 2:
+            return f"{tokens[0]} {tokens[1]}"
+        return fen.strip()
+
     def increment_position_count(self, fen: str) -> None:
-        self._position_count[fen] = self._position_count.get(fen, 0) + 1
+        key = self._position_key(fen)
+        self._position_count[key] = self._position_count.get(key, 0) + 1
 
     def decrement_position_count(self, fen: str) -> None:
-        count = self._position_count.get(fen, 0)
+        key = self._position_key(fen)
+        count = self._position_count.get(key, 0)
         if count <= 1:
-            self._position_count.pop(fen, None)
+            self._position_count.pop(key, None)
         else:
-            self._position_count[fen] = count - 1
+            self._position_count[key] = count - 1
 
     def clear_moves_cache(self) -> None:
         self._moves_cache.clear()
@@ -356,7 +365,7 @@ class CoTuLenh:
 
     def _update_position_counts(self) -> None:
         current_fen = self.fen()
-        self._position_count[current_fen] = self._position_count.get(current_fen, 0) + 1
+        self.increment_position_count(current_fen)
         self._headers["SetUp"] = "1"
         self._headers["FEN"] = current_fen
 
@@ -590,6 +599,15 @@ class CoTuLenh:
         us_sq = self._commanders[color]
         them_sq = self._commanders[swap_color(color)]
         if us_sq == -1 or them_sq == -1:
+            return False
+        us_piece = self._board[us_sq]
+        them_piece = self._board[them_sq]
+        if (
+            us_piece is None
+            or them_piece is None
+            or us_piece.type is not PieceType.COMMANDER
+            or them_piece.type is not PieceType.COMMANDER
+        ):
             return False
         constraints = get_commander_exposure_constraints(self, us_sq, them_sq)
         return constraints is not None and us_sq in constraints
@@ -840,6 +858,12 @@ class CoTuLenh:
                         capture_range = config.capture_range
                         if is_land_piece and config.special_rules.navy_attack_mechanisms:
                             capture_range -= 1
+                        if (
+                            is_offset_diagonal
+                            and config.special_rules.missile_special_range
+                            and distance > config.move_range - 1
+                        ):
+                            continue
 
                         if distance > capture_range:
                             continue
@@ -891,7 +915,8 @@ class CoTuLenh:
         return self._half_moves >= _FIFTY_MOVE_HALF_MOVES
 
     def is_threefold_repetition(self) -> bool:
-        return self._position_count.get(self.fen(), 0) >= _THREEFOLD_THRESHOLD
+        key = self._position_key(self.fen(include_deploy_state=False))
+        return self._position_count.get(key, 0) >= _THREEFOLD_THRESHOLD
 
     def is_stalemate(self) -> bool:
         return not self.is_check() and len(self._moves()) == 0
@@ -1170,6 +1195,9 @@ class CoTuLenh:
 
         if piece_type is None or piece_at_sq.type is piece_type:
             piece_at_sq.heroic = heroic
+            if piece_at_sq.type in BASE_AIR_DEFENSE_CONFIG:
+                self._air_defense = update_air_defense(self)
+            self._moves_cache.clear()
             return True
 
         for idx, child in enumerate(piece_at_sq.carrying):
@@ -1187,6 +1215,9 @@ class CoTuLenh:
                     carrying=updated_carrying,
                     heroic=piece_at_sq.heroic,
                 )
+                if child.type in BASE_AIR_DEFENSE_CONFIG:
+                    self._air_defense = update_air_defense(self)
+                self._moves_cache.clear()
                 return True
 
         return False

@@ -10,6 +10,7 @@ from typing import Protocol
 from cotulenh.errors import ErrorCode, create_error
 from cotulenh.stacking import clone_piece, combine_pieces
 from cotulenh.types import (
+    CAPTURE_MASK,
     VALID_SQUARES,
     Color,
     GameOptions,
@@ -165,30 +166,52 @@ class StateUpdateAction:
         game: MoveApplyGameProtocol,
         move: InternalMove,
         pre_calculated_fen: str | None = None,
+        *,
+        has_capture: bool | None = None,
     ) -> None:
         self._game = game
         self._move = move
         self._pre_calculated_fen = pre_calculated_fen
+        self._has_capture = has_capture
         self._old_state = game.get_metadata()
         self._added_fen: str | None = None
 
     def execute(self) -> None:
         us = self._old_state.turn
         them = swap_color(us)
-        has_capture = bool(self._move.flags & MoveFlag.CAPTURE)
+        has_capture = (
+            self._has_capture
+            if self._has_capture is not None
+            else bool(self._move.flags & CAPTURE_MASK)
+        )
+        new_half_moves = 0 if has_capture else self._old_state.half_moves + 1
+        new_move_number = (
+            self._old_state.move_number + 1
+            if us is Color.BLUE
+            else self._old_state.move_number
+        )
 
-        fen = self._added_fen or self._pre_calculated_fen or self._game.fen()
+        self._game.set_metadata(
+            GameStateMetadata(
+                half_moves=new_half_moves,
+                turn=them,
+                move_number=new_move_number,
+                fen=self._old_state.fen,
+            )
+        )
+
+        fen = (
+            self._added_fen
+            or self._pre_calculated_fen
+            or self._game.fen(include_deploy_state=False)
+        )
         self._added_fen = fen
 
         self._game.set_metadata(
             GameStateMetadata(
-                half_moves=0 if has_capture else self._old_state.half_moves + 1,
+                half_moves=new_half_moves,
                 turn=them,
-                move_number=(
-                    self._old_state.move_number + 1
-                    if us is Color.BLUE
-                    else self._old_state.move_number
-                ),
+                move_number=new_move_number,
                 fen=fen,
             )
         )

@@ -220,7 +220,7 @@ def test_check_checkmate_stalemate_and_draws() -> None:
     assert fifty.is_draw()
     assert fifty.is_game_over()
 
-    # Threefold repetition tracks exact FEN count (matching upstream _positionCount)
+    # Threefold repetition tracks board placement + turn (ignoring half_moves and move_number)
     rep = setup_game_basic()
     rep.move(MoveInput(from_square="k1", to_square="k2"))
     rep.move(MoveInput(from_square="k12", to_square="k11"))
@@ -228,7 +228,7 @@ def test_check_checkmate_stalemate_and_draws() -> None:
     current_fen = rep.fen()
     assert not rep.is_threefold_repetition()
     rep.increment_position_count(current_fen)
-    rep.increment_position_count(current_fen)
+    assert not rep.is_threefold_repetition()
     rep.increment_position_count(current_fen)
     assert rep.is_threefold_repetition()
     assert rep.is_draw()

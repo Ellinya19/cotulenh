@@ -105,7 +105,12 @@ INITIAL_BOARD_FEN: Final[str] = (
     "6c4/1n2fh1hf2/3a2s2a1/2n1gt1tg2/2ie2m2ei/11/11/"
     "2IE2M2EI/2N1GT1TG2/3A2S2A1/1N2FH1HF2/6C4"
 )
+SIMPLIFIED_BOARD_FEN: Final[str] = (
+    "6c4/1n2fh1hf2/3a2s2a1/2n1gt1tg2/2i3m3i/11/11/"
+    "2I3M3I/2N1GT1TG2/3A2S2A1/1N2FH1HF2/6C4"
+)
 DEFAULT_POSITION: Final[str] = f"{INITIAL_BOARD_FEN} {Color.RED.value} - - 0 1"
+SIMPLIFIED_POSITION: Final[str] = f"{SIMPLIFIED_BOARD_FEN} {Color.RED.value} - - 0 1"
 
 
 class MoveFlag(IntFlag):
@@ -273,6 +278,8 @@ __all__ = [
     "RIVER_RANK_INDICES",
     "ROLES",
     "ROLE_TO_SYMBOL",
+    "SIMPLIFIED_BOARD_FEN",
+    "SIMPLIFIED_POSITION",
     "SQUARE_MAP",
     "SYMBOL_TO_ROLE",
     "VALID_PIECE_SYMBOLS",

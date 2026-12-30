@@ -75,6 +75,10 @@ class PgnGameProtocol(Protocol):
 
     def is_checkmate(self) -> bool: ...
 
+    def is_commander_captured(self) -> bool: ...
+
+    def get_commander_square(self, color: Color) -> int: ...
+
     def moves(self, *, verbose: bool = False) -> list[str] | list[MoveResult]: ...
 
     def move(
@@ -99,6 +103,20 @@ class PgnGameProtocol(Protocol):
     def set_comment(self, comment: str) -> None: ...
 
 
+def _resolve_game_result(game: PgnGameProtocol) -> str:
+    if game.is_commander_captured():
+        red_alive = game.get_commander_square(Color.RED) != -1
+        blue_alive = game.get_commander_square(Color.BLUE) != -1
+        if red_alive and not blue_alive:
+            return "1-0"
+        if blue_alive and not red_alive:
+            return "0-1"
+        return "1/2-1/2"
+    if game.is_checkmate():
+        return "0-1" if game.turn() is Color.RED else "1-0"
+    return "1/2-1/2"
+
+
 def export_pgn(
     game: PgnGameProtocol,
     *,
@@ -107,6 +125,9 @@ def export_pgn(
     clocks: Sequence[str] | None = None,
 ) -> str:
     result: list[str] = []
+    end_result = _resolve_game_result(game) if game.is_game_over() else None
+    reversed_history = game.pop_history_for_replay()
+
     headers: dict[str, str | None] = dict(HEADER_TEMPLATE)
     for key, value in game.get_raw_headers().items():
         headers[key] = value
@@ -115,11 +136,8 @@ def export_pgn(
         today = date.today()
         headers["Date"] = f"{today.year}.{today.month:02d}.{today.day:02d}"
 
-    if (not headers.get("Result") or headers.get("Result") == "*") and game.is_game_over():
-        if game.is_checkmate():
-            headers["Result"] = "0-1" if game.turn() is Color.RED else "1-0"
-        else:
-            headers["Result"] = "1/2-1/2"
+    if (not headers.get("Result") or headers.get("Result") == "*") and end_result is not None:
+        headers["Result"] = end_result
 
     header_exists = False
     for key in HEADER_TEMPLATE:
@@ -133,7 +151,6 @@ def export_pgn(
             result.append(f'[{key} "{header_val}"]{newline}')
             header_exists = True
 
-    reversed_history = game.pop_history_for_replay()
     if header_exists and reversed_history:
         result.append(newline)
 
@@ -317,13 +334,7 @@ def import_pgn(
                 raise
             _LOGGER.warning("Skipping invalid move in PGN: %s", token)
 
-    if game.is_game_over():
-        if game.is_checkmate():
-            actual_result = "0-1" if game.turn() is Color.RED else "1-0"
-        else:
-            actual_result = "1/2-1/2"
-    else:
-        actual_result = "*"
+    actual_result = _resolve_game_result(game) if game.is_game_over() else "*"
 
     headers = game.get_raw_headers()
     header_result = headers.get("Result")
