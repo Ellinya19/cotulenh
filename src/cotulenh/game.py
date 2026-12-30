@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import re
 from collections import OrderedDict
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final, Literal, overload
 
@@ -47,6 +47,7 @@ from cotulenh.notation import (
     print_board,
     stripped_san,
 )
+from cotulenh.pgn import SEVEN_TAG_ROSTER, export_pgn, import_pgn
 from cotulenh.stacking import (
     clone_piece,
     combine_pieces,
@@ -1160,6 +1161,60 @@ class CoTuLenh:
 
     def half_moves(self) -> int:
         return self._half_moves
+
+    def get_comment(self) -> str | None:
+        return self._comments.get(self.fen())
+
+    def set_comment(self, comment: str) -> None:
+        self._comments[self.fen()] = comment
+
+    def remove_comment(self) -> str | None:
+        return self._comments.pop(self.fen(), None)
+
+    def set_header(self, key: str, value: str) -> dict[str, str]:
+        self._headers[key] = value
+        return self.get_headers()
+
+    def get_headers(self) -> dict[str, str]:
+        return dict(self._headers)
+
+    def remove_header(self, key: str) -> bool:
+        if key in self._headers:
+            if key in SEVEN_TAG_ROSTER:
+                self._headers[key] = SEVEN_TAG_ROSTER[key]
+            else:
+                del self._headers[key]
+            return True
+        return False
+
+    def has_active_session(self) -> bool:
+        return self._session is not None
+
+    def pop_history_for_replay(self) -> list[InternalMove | list[InternalMove]]:
+        replay_queue: list[InternalMove | list[InternalMove]] = []
+        while self._history:
+            undone = self._undo_move()
+            if undone is not None:
+                replay_queue.insert(0, undone)
+        return replay_queue
+
+    def get_raw_headers(self) -> dict[str, str]:
+        return self._headers
+
+    def get_raw_comments(self) -> dict[str, str]:
+        return self._comments
+
+    def pgn(
+        self,
+        *,
+        newline: str = "\n",
+        max_width: int = 0,
+        clocks: Sequence[str] | None = None,
+    ) -> str:
+        return export_pgn(self, newline=newline, max_width=max_width, clocks=clocks)
+
+    def load_pgn(self, pgn: str, *, strict: bool = False) -> bool:
+        return import_pgn(self, pgn, strict=strict)
 
     def format_board(self, *, ansi: bool = True) -> str:
         return format_board(self._board, ansi=ansi)
