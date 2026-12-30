@@ -10,9 +10,21 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "BSD-2-Clause"
 license-files = ["LICENSE"]
-keywords = ["cotulenh", "commander-chess", "chess", "board-game", "game-engine"]
+authors = [
+    { name = "Ellinya19" },
+]
+keywords = [
+    "cotulenh",
+    "commander-chess",
+    "chess",
+    "xiangqi",
+    "board-game",
+    "game-engine",
+    "fen",
+    "pgn",
+]
 classifiers = [
-    "Development Status :: 2 - Pre-Alpha",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
@@ -34,6 +46,9 @@ dev = [
 ]
 
 [project.urls]
+Homepage = "https://github.com/Ellinya19/cotulenh"
+Repository = "https://github.com/Ellinya19/cotulenh"
+Issues = "https://github.com/Ellinya19/cotulenh/issues"
 Upstream = "https://github.com/mnoyd/cotulenh-monorepo"
 
 [tool.hatch.build.targets.wheel]

@@ -29,6 +29,8 @@ def test_default_position_roundtrip_and_basic_moves() -> None:
 
     red_c5 = game.moves(square="c5")
     assert "Ic6" in red_c5
+    assert game.legal_moves(square="c5") == red_c5
+    assert game.legal_moves(square="c5", verbose=True) == game.moves(square="c5", verbose=True)
     assert game.moves(square="c8") == []
 
     res = game.move({"from": "c5", "to": "c6"})

@@ -694,6 +694,47 @@ class CoTuLenh:
             return results
         return [move_to_san_lan(move, internal_moves)[0] for move in internal_moves]
 
+    @overload
+    def legal_moves(
+        self,
+        *,
+        verbose: Literal[False] = False,
+        square: Square | None = None,
+        piece_type: PieceType | None = None,
+    ) -> list[str]: ...
+
+    @overload
+    def legal_moves(
+        self,
+        *,
+        verbose: Literal[True],
+        square: Square | None = None,
+        piece_type: PieceType | None = None,
+    ) -> list[MoveResult]: ...
+
+    @overload
+    def legal_moves(
+        self,
+        *,
+        verbose: bool = False,
+        square: Square | None = None,
+        piece_type: PieceType | None = None,
+    ) -> list[str] | list[MoveResult]: ...
+
+    def legal_moves(
+        self,
+        *,
+        verbose: bool = False,
+        square: Square | None = None,
+        piece_type: PieceType | None = None,
+    ) -> list[str] | list[MoveResult]:
+        return self.moves(
+            verbose=verbose,
+            square=square,
+            piece_type=piece_type,
+            legal=True,
+        )
+
     def _execute_temporarily(self, move: InternalMove) -> MoveCommandInterface:
         command = create_move_command(self, move)
         command.execute()
