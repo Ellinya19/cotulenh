@@ -5,13 +5,13 @@ build-backend = "hatchling.build"
 [project]
 name = "cotulenh"
 version = "0.2.0"
-description = "Pure-Python game engine for CoTuLenh (Commander Chess), ported from @cotulenh/core."
+description = "Pure-Python game engine for CoTuLenh (Commander Chess) with zero runtime dependencies and full static typing."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "BSD-2-Clause"
 license-files = ["LICENSE"]
 authors = [
-    { name = "Ellinya19" },
+    { name = "ellinya" },
 ]
 keywords = [
     "cotulenh",
@@ -49,7 +49,6 @@ dev = [
 Homepage = "https://github.com/Ellinya19/cotulenh"
 Repository = "https://github.com/Ellinya19/cotulenh"
 Issues = "https://github.com/Ellinya19/cotulenh/issues"
-Upstream = "https://github.com/mnoyd/cotulenh-monorepo"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/cotulenh"]
