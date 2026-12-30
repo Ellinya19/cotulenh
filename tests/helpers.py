@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from cotulenh.game import CoTuLenh
+from cotulenh.move_session import MoveResult
 from cotulenh.stacking import CARRIER_SLOTS
 from cotulenh.types import (
     LAND_MASK,
@@ -88,3 +90,73 @@ def make_move(
         captured=captured,
         combined=combined,
     )
+
+
+def setup_game_basic() -> CoTuLenh:
+    game = CoTuLenh()
+    game.clear()
+    game.put(make_piece(PieceType.COMMANDER, Color.RED), "f1")
+    game.put(make_piece(PieceType.COMMANDER, Color.BLUE), "g12")
+    game.put(make_piece(PieceType.INFANTRY, Color.RED), "k1")
+    game.put(make_piece(PieceType.INFANTRY, Color.BLUE), "k12")
+    return game
+
+
+def place_at(game: CoTuLenh, piece: Piece, square: Square) -> None:
+    validate_terrain_setup(piece.type, square)
+    game.put(piece, square)
+
+
+def find_move(
+    moves: Sequence[MoveResult],
+    from_square: Square,
+    to_square: Square,
+) -> MoveResult | None:
+    for move in moves:
+        if move.from_square != from_square:
+            continue
+        if isinstance(move.to, dict):
+            if to_square in move.to:
+                return move
+        elif move.to == to_square:
+            return move
+    return None
+
+
+def find_verbose_move(
+    moves: Sequence[MoveResult],
+    from_square: Square,
+    to_square: Square,
+    *,
+    piece: PieceType | None = None,
+    is_deploy: bool | None = None,
+    is_stay_capture: bool | None = None,
+) -> MoveResult | None:
+    for move in moves:
+        if move.from_square != from_square:
+            continue
+        if isinstance(move.to, dict):
+            if to_square not in move.to:
+                continue
+        elif move.to != to_square:
+            continue
+        if piece is not None and move.piece.type is not piece:
+            continue
+        if is_deploy is not None and move.is_deploy is not is_deploy:
+            continue
+        if is_stay_capture is not None and not (
+            move.captured is not None and move.is_stay_capture is is_stay_capture
+        ):
+            continue
+        return move
+    return None
+
+
+def get_destination_squares(moves: Sequence[MoveResult]) -> list[Square]:
+    dests: list[Square] = []
+    for move in moves:
+        if isinstance(move.to, dict):
+            dests.extend(move.to.keys())
+        else:
+            dests.append(move.to)
+    return sorted(dests)
