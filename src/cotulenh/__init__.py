@@ -105,10 +105,12 @@ from cotulenh.types import (
     DEFAULT_POSITION,
     FLAG_CHARS,
     HEAVY_PIECES,
+    HEROIC_VALUE_BONUS,
     INITIAL_BOARD_FEN,
     LAND_MASK,
     NAVY_MASK,
     PIECE_TYPES,
+    PIECE_VALUES,
     ROLE_TO_SYMBOL,
     ROLES,
     SIMPLIFIED_BOARD_FEN,
@@ -139,7 +141,7 @@ from cotulenh.types import (
     swap_color,
 )
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 __all__ = [
     "ALL_OFFSETS",
@@ -155,11 +157,13 @@ __all__ = [
     "FLAG_CHARS",
     "HEADER_TEMPLATE",
     "HEAVY_PIECES",
+    "HEROIC_VALUE_BONUS",
     "INITIAL_BOARD_FEN",
     "LAND_MASK",
     "NAVY_MASK",
     "ORTHOGONAL_OFFSETS",
     "PIECE_TYPES",
+    "PIECE_VALUES",
     "ROLES",
     "ROLE_TO_SYMBOL",
     "SEVEN_TAG_ROSTER",

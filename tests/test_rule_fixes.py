@@ -4,6 +4,8 @@ import pytest
 
 from cotulenh import (
     DEFAULT_POSITION,
+    HEROIC_VALUE_BONUS,
+    PIECE_VALUES,
     SIMPLIFIED_BOARD_FEN,
     SIMPLIFIED_POSITION,
     SQUARE_MAP,
@@ -214,16 +216,20 @@ def test_air_force_capturing_enemy_air_force_forces_occupy() -> None:
     assert stack_e7[0].is_capture and not stack_e7[0].is_stay_capture
 
 
-def test_navy_blocked_by_land_pieces_on_coast_and_river_mouth() -> None:
-    # Friendly Infantry at c3 blocks Red Navy at c2 from passing to c4/c5/c6
+def test_navy_passes_allies_but_blocked_by_enemies_and_fords() -> None:
+    # Friendly Infantry at c3 does NOT block Red Navy at c2 from moving to c4/c5/c6
     coast_friendly = CoTuLenh("6c4/11/11/11/11/11/11/11/11/2I8/2N8/5C5 r - - 0 1")
     c2_dests = {
         m.to for m in coast_friendly.moves(square="c2", verbose=True) if isinstance(m.to, str)
     }
-    assert "c3" in c2_dests  # Can combine with Infantry at c3
-    assert "c4" not in c2_dests
-    assert "c5" not in c2_dests
-    assert "c6" not in c2_dests
+    assert {"c3", "c4", "c5", "c6"} <= c2_dests
+
+    # Friendly Navy at c3 also does NOT block Red Navy at c2 from moving to c4/c5/c6
+    navy_friendly = CoTuLenh("6c4/11/11/11/11/11/11/11/11/2N8/2N8/5C5 r - - 0 1")
+    c2_navy_dests = {
+        m.to for m in navy_friendly.moves(square="c2", verbose=True) if isinstance(m.to, str)
+    }
+    assert {"c4", "c5", "c6"} <= c2_navy_dests
 
     # Enemy Infantry at c3 blocks Red Navy at c2 from moving to empty c4/c5
     coast_enemy = CoTuLenh("6c4/11/11/11/11/11/11/11/11/2i8/2N8/5C5 r - - 0 1")
@@ -234,15 +240,32 @@ def test_navy_blocked_by_land_pieces_on_coast_and_river_mouth() -> None:
     assert "c4" not in c2_enemy_dests
     assert "c5" not in c2_enemy_dests
 
-    # Land piece at d6 blocks Red Navy at c6 from passing through to e6
-    river_blocked = CoTuLenh("6c4/11/11/11/11/11/2NI7/11/11/11/11/5C5 r - - 0 1")
-    c6_dests = {
-        m.to for m in river_blocked.moves(square="c6", verbose=True) if isinstance(m.to, str)
+    # Enemy Navy at c3 also blocks Red Navy at c2 from moving to empty c4/c5
+    navy_enemy = CoTuLenh("6c4/11/11/11/11/11/11/11/11/2n8/2N8/5C5 r - - 0 1")
+    c2_enemy_navy_dests = {
+        m.to for m in navy_enemy.moves(square="c2", verbose=True) if isinstance(m.to, str)
     }
-    assert "e6" not in c6_dests
+    assert "c3" in c2_enemy_navy_dests
+    assert "c4" not in c2_enemy_navy_dests
+    assert "c5" not in c2_enemy_navy_dests
 
-    # Naval gun can still shoot over land blocker into deep land (stay capture)
-    gun_over_blocker = CoTuLenh("6c4/11/11/11/11/11/11/11/1NI1t6/11/11/5C5 r - - 0 1")
+    # Friendly piece at d6 does NOT block Red Navy at c6 to e6; enemy piece at d6 DOES
+    river_ally = CoTuLenh("6c4/11/11/11/11/11/2NI7/11/11/11/11/5C5 r - - 0 1")
+    assert "e6" in {
+        m.to for m in river_ally.moves(square="c6", verbose=True) if isinstance(m.to, str)
+    }
+    river_enemy = CoTuLenh("6c4/11/11/11/11/11/2Ni7/11/11/11/11/5C5 r - - 0 1")
+    assert "e6" not in {
+        m.to for m in river_enemy.moves(square="c6", verbose=True) if isinstance(m.to, str)
+    }
+
+    # Navy cannot enter or cross shallow fords f6-f7 / h6-h7
+    ford_game = CoTuLenh("6c4/11/11/11/11/11/4N6/11/11/11/11/5C5 r - - 0 1")
+    ford_dests = {m.to for m in ford_game.moves(square="e6", verbose=True) if isinstance(m.to, str)}
+    assert not ({"f6", "f7", "h6", "h7"} & ford_dests)
+
+    # Naval gun can still shoot over enemy land blocker into deep land (stay capture)
+    gun_over_blocker = CoTuLenh("6c4/11/11/11/11/11/11/11/1Ni1t6/11/11/5C5 r - - 0 1")
     b4_moves = gun_over_blocker.moves(square="b4", verbose=True)
     e4_move = find_verbose_move(b4_moves, "b4", "e4")
     assert e4_move is not None and e4_move.is_stay_capture
@@ -354,3 +377,157 @@ def test_simplified_17_piece_preset() -> None:
     assert len(blue_pieces) == 17
     assert len(simplified.legal_moves()) > 0
     assert MoveFlag.NORMAL in MoveFlag
+
+
+def test_heroic_headquarter_moves_and_captures_two_squares() -> None:
+    game = CoTuLenh("6c4/11/11/11/11/11/11/4t1t4/5i5/6+H4/11/4C6 r - - 0 1")
+    moves = game.moves(square="g3", verbose=True)
+    dests = {m.to for m in moves if isinstance(m.to, str)}
+
+    # Unblocked orthogonal ray reaches 2 squares (g5) and captures Blue Tank at g5
+    g5 = find_verbose_move(moves, "g3", "g5")
+    assert g5 is not None and g5.is_capture
+
+    # Blocked diagonal ray stops at Blue Infantry f4; cannot jump to Blue Tank e5
+    assert "f4" in dests
+    assert "e5" not in dests
+
+    # Unblocked diagonal reaches 2 squares (i5, e1, i1)
+    assert {"i5", "e3", "i3", "g1"} <= dests
+
+
+def test_navy_firing_across_land_forces_stay_capture() -> None:
+    # c4 -> d5 (pure land) -> e6 (Blue Navy on river mouth): must STAY_CAPTURE
+    game = CoTuLenh("6c4/11/11/11/11/11/4n6/11/2N8/11/11/5C5 r - - 0 1")
+    e6_moves = [m for m in game.moves(square="c4", verbose=True) if m.to == "e6"]
+    assert len(e6_moves) == 1
+    assert e6_moves[0].is_stay_capture and not e6_moves[0].is_capture
+
+    # c5 -> d6 (blocked coastal diagonal corner) against Blue Navy: must STAY_CAPTURE
+    corner = CoTuLenh("6c4/11/11/11/11/11/3n7/2N8/11/11/11/5C5 r - - 0 1")
+    d6_moves = [m for m in corner.moves(square="c5", verbose=True) if m.to == "d6"]
+    assert len(d6_moves) == 1
+    assert d6_moves[0].is_stay_capture and not d6_moves[0].is_capture
+
+    # Pure coastal line c4 -> c8 against Blue Navy: still occupies (CAPTURE)
+    coastal = CoTuLenh("6c4/11/11/11/2n8/11/11/11/2N8/11/11/5C5 r - - 0 1")
+    c8_moves = [m for m in coastal.moves(square="c4", verbose=True) if m.to == "c8"]
+    assert len(c8_moves) == 1
+    assert c8_moves[0].is_capture and not c8_moves[0].is_stay_capture
+
+
+def test_air_force_on_sea_and_carried_by_navy_ignores_air_defense() -> None:
+    # Air Force at c4 cannot land on empty b4/a4, CAN combine onto friendly Navy at b4
+    game = CoTuLenh("6c4/11/11/11/11/11/11/11/1NF8/11/11/5C5 r - - 0 1")
+    af_moves = game.moves(square="c4", verbose=True)
+    assert find_verbose_move(af_moves, "c4", "a4") is None
+    b4_move = find_verbose_move(af_moves, "c4", "b4")
+    assert b4_move is not None and "b" in b4_move.flags
+
+    # Carried Air Force inside Navy (NF) passes safely through enemy Anti-Air zone
+    carried = CoTuLenh("6c4/11/11/11/11/11/2g8/11/1(NF)9/11/11/5C5 r - - 0 1")
+    nf_move = carried.move({"from": "b4", "to": "b7", "piece": PieceType.NAVY, "deploy": False})
+    assert nf_move is not None
+    b7 = carried.get("b7")
+    assert b7 is not None and b7.type is PieceType.NAVY
+    assert any(part.type is PieceType.AIR_FORCE for part in b7.carrying)
+
+
+def test_commander_boards_navy_across_sea_and_heroic_capture_range() -> None:
+    # Commander at c5 can board friendly Navy at a5 across empty sea b5, cannot stop on b5
+    sea_board = CoTuLenh("6c4/11/11/11/11/11/11/N1C8/11/11/11/11 r - - 0 1")
+    cmd_moves = sea_board.moves(square="c5", verbose=True)
+    assert find_verbose_move(cmd_moves, "c5", "b5") is None
+    a5_move = find_verbose_move(cmd_moves, "c5", "a5")
+    assert a5_move is not None and "b" in a5_move.flags
+
+    # Blocker at b5 prevents Commander at c5 from jumping over it to Navy at a5
+    blocked_sea = CoTuLenh("6c4/11/11/11/11/11/11/NnC8/11/11/11/11 r - - 0 1")
+    assert find_verbose_move(blocked_sea.moves(square="c5", verbose=True), "c5", "a5") is None
+
+    # Heroic Commander captures non-commander enemies at distance 2 orthogonally & diagonally
+    # (extra Blue piece at c12 prevents Last Guard from promoting the remaining target to range 2)
+    hero_cmd = CoTuLenh("2i7c/11/11/11/11/11/11/4i1i4/11/6+C4/11/11 r - - 0 1")
+    hero_moves = hero_cmd.moves(square="g3", verbose=True)
+    g5 = find_verbose_move(hero_moves, "g3", "g5")
+    e5 = find_verbose_move(hero_moves, "g3", "e5")
+    assert g5 is not None and g5.is_capture
+    assert e5 is not None and e5.is_capture
+
+    # Intervening piece at distance 1 blocks Heroic Commander from capturing at distance 2
+    hero_blocked = CoTuLenh("2i7c/11/11/11/11/11/11/6i4/6i4/6+C4/11/11 r - - 0 1")
+    assert find_verbose_move(hero_blocked.moves(square="g3", verbose=True), "g3", "g5") is None
+
+    # Bare Commander cannot capture a blocker if doing so exposes it to enemy Commander
+    exposed_cap = CoTuLenh("2i1c6/11/11/11/11/11/11/11/11/11/4i6/4C6 r - - 0 1")
+    assert find_verbose_move(exposed_cap.moves(square="e1", verbose=True), "e1", "e2") is None
+
+
+def test_air_force_check_and_checkmate_inside_air_defense_zones() -> None:
+    # Single AD zone covering Blue Commander at e6: lone Red Air Force at e3 checks
+    single_zone = CoTuLenh()
+    single_zone.clear()
+    single_zone.put(make_piece(PieceType.COMMANDER, Color.BLUE), "e6")
+    single_zone.put(make_piece(PieceType.ANTI_AIR, Color.BLUE), "d6")
+    single_zone.put(make_piece(PieceType.AIR_FORCE, Color.RED), "e3")
+    single_zone.put(make_piece(PieceType.COMMANDER, Color.RED), "k1")
+    single_zone.load(single_zone.fen().replace(" r ", " b "))
+    single_attackers = single_zone.get_attackers(SQUARE_MAP["e6"], Color.RED)
+    assert any(a.type is PieceType.AIR_FORCE for a in single_attackers)
+    assert single_zone.is_check()
+
+    # Checkmating Blue Commander at k12 inside its own Anti-Air zone with lone Red Air Force
+    mate_zone = CoTuLenh()
+    mate_zone.clear()
+    mate_zone.put(make_piece(PieceType.COMMANDER, Color.BLUE), "k12")
+    mate_zone.put(make_piece(PieceType.ANTI_AIR, Color.BLUE), "j12")
+    mate_zone.put(make_piece(PieceType.TANK, Color.RED), "j11")
+    mate_zone.put(make_piece(PieceType.TANK, Color.RED), "k11")
+    mate_zone.put(make_piece(PieceType.AIR_FORCE, Color.RED), "k8")
+    mate_zone.put(make_piece(PieceType.COMMANDER, Color.RED), "c1")
+    mate_zone.load(mate_zone.fen().replace(" r ", " b "))
+    # Verify k12 is covered by exactly one Blue AD piece (j12)
+    assert len(mate_zone.get_air_defense()[Color.BLUE][SQUARE_MAP["k12"]]) == 1
+    assert any(
+        a.type is PieceType.AIR_FORCE for a in mate_zone.get_attackers(SQUARE_MAP["k12"], Color.RED)
+    )
+    assert mate_zone.is_checkmate()
+
+    # Earlier AD zone along flight path (d5 covers e5, not e6) shoots down Air Force -> no check
+    passed_zone = CoTuLenh("11/11/11/11/11/11/4c6/3g7/11/4F6/11/10C b - - 0 1")
+    passed_attackers = passed_zone.get_attackers(SQUARE_MAP["e6"], Color.RED)
+    assert not any(a.type is PieceType.AIR_FORCE for a in passed_attackers)
+    assert not passed_zone.is_check()
+
+    # Overlapping AD zones (>=2 defenders covering e6) shoot down Air Force -> no check
+    double_zone = CoTuLenh("11/11/11/11/11/4g6/3gc6/11/11/4F6/11/10C b - - 0 1")
+    double_attackers = double_zone.get_attackers(SQUARE_MAP["e6"], Color.RED)
+    assert not any(a.type is PieceType.AIR_FORCE for a in double_attackers)
+    assert not double_zone.is_check()
+
+
+def test_piece_values_and_material_score() -> None:
+    assert PIECE_VALUES[PieceType.INFANTRY] == 10
+    assert PIECE_VALUES[PieceType.ENGINEER] == 10
+    assert PIECE_VALUES[PieceType.ANTI_AIR] == 10
+    assert PIECE_VALUES[PieceType.MILITIA] == 10
+    assert PIECE_VALUES[PieceType.TANK] == 20
+    assert PIECE_VALUES[PieceType.MISSILE] == 20
+    assert PIECE_VALUES[PieceType.ARTILLERY] == 30
+    assert PIECE_VALUES[PieceType.AIR_FORCE] == 40
+    assert PIECE_VALUES[PieceType.NAVY] == 80
+    assert PIECE_VALUES[PieceType.COMMANDER] == 100
+    assert PIECE_VALUES[PieceType.HEADQUARTER] == 0
+    assert HEROIC_VALUE_BONUS == 10
+
+    standard = CoTuLenh(DEFAULT_POSITION)
+    assert standard.material_score(Color.RED) == 530
+    assert standard.material_score(Color.BLUE) == 530
+
+    simplified = CoTuLenh(SIMPLIFIED_POSITION)
+    assert simplified.material_score(Color.RED) == 510
+    assert simplified.material_score(Color.BLUE) == 510
+
+    stacked = CoTuLenh("6c4/11/11/11/11/11/11/11/11/11/11/1(+NT)3C5 r - - 0 1")
+    assert stacked.material_score(Color.RED) == 80 + 10 + 20 + 100
+    assert stacked.material_score(Color.RED, include_heroic_bonus=False) == 80 + 20 + 100

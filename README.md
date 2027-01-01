@@ -51,7 +51,7 @@ assert simplified.fen().startswith(SIMPLIFIED_BOARD_FEN)
 
 | Piece | Symbol | Standard / Simplified | Movement & Special Abilities |
 | :--- | :---: | :---: | :--- |
-| **Commander** (*Tư lệnh*) | `C` | 1 / 1 | Slides orthogonally any distance (blocked by pieces); captures orthogonally 1 square, or captures an exposed enemy Commander directly along a clear rank/file. Cannot directly face the enemy Commander unless shielded in a carrier. |
+| **Commander** (*Tư lệnh*) | `C` | 1 / 1 | Slides orthogonally any distance (blocked by pieces); captures orthogonally 1 square (1–2 squares in 8 directions when Heroic), or captures an exposed enemy Commander directly along a clear rank/file. May cross empty sea directly to board a friendly Navy. Cannot directly face the enemy Commander unless shielded in a carrier. |
 | **Infantry** (*Bộ binh*) | `I` | 2 / 2 | Moves and captures 1 square orthogonally; stay-captures targets on pure sea (`a–b`). |
 | **Tank** (*Xe tăng*) | `T` | 2 / 2 | Moves and captures 1–2 squares orthogonally (blocked by obstacles); stay-captures targets on pure sea; carries 1 of `C`, `I`, or `M`. |
 | **Militia** (*Dân quân*) | `M` | 1 / 1 | Moves and captures 1 square orthogonally or diagonally (8 directions); stay-captures targets on pure sea. |
@@ -60,8 +60,8 @@ assert simplified.fen().startswith(SIMPLIFIED_BOARD_FEN)
 | **Anti-Air** (*Cao xạ*) | `G` | 2 / 2 | Moves and captures 1 square orthogonally; projects a radius-1 air defense zone; heavy piece. |
 | **Missile** (*Tên lửa phòng không*) | `S` | 1 / 1 | Direct fire up to 2 squares orthogonally and 1 square diagonally (blocked by pieces/HQ); projects a radius-2 air defense zone; heavy piece. |
 | **Air Force** (*Không quân*) | `F` | 2 / 2 | Flies 1–4 squares (8 directions) over pieces and sea; chooses occupy or stay capture on land except vs. enemy Air Force (must occupy); carries `T` and/or 1 of `C`, `I`, `M`. |
-| **Navy** (*Hải quân*) | `N` | 2 / 2 | Moves up to 4 squares (8 directions) on sea, coast `c`, and river mouth `d6–e7` (blocked on movement by any piece). Naval gun fires 1–3 squares over obstacles (stay-captures inland, occupies on `c`/`d6–e7`). Ship-to-ship missile fires 1–4 squares at enemy Navy only (occupies). Projects radius-1 air defense; carries `F` and/or 1 of `C`, `I`, `M`, `T`. |
-| **Headquarter** (*Sở chỉ huy*) | `H` | 2 / 2 | Immobile obstacle blocking direct fire (Tank, Missile) but not Artillery; shelters `C` only. Destroying an occupied HQ destroys the Commander inside. Gains 1-square 8-way movement and capture if Heroic. |
+| **Navy** (*Hải quân*) | `N` | 2 / 2 | Moves up to 4 squares (8 directions) on sea, coast `c`, and river mouth `d6–e7` (passes friendly pieces, blocked by enemies, cannot cross fords `f6–f7`/`h6–h7`). Naval gun fires 1–3 squares over obstacles (stay-captures inland, occupies on `c`/`d6–e7`). Ship-to-ship missile fires 1–4 squares at enemy Navy only (occupies, or stay-captures when firing across land). Projects radius-1 air defense; carries `F` and/or 1 of `C`, `I`, `M`, `T`. |
+| **Headquarter** (*Sở chỉ huy*) | `H` | 2 / 2 | Immobile obstacle blocking direct fire (Tank, Missile) but not Artillery; shelters `C` only. Destroying an occupied HQ destroys the Commander inside. Gains 1–2 square 8-way movement and capture if Heroic. |
 
 ### Core Mechanics
 
@@ -72,10 +72,18 @@ assert simplified.fen().startswith(SIMPLIFIED_BOARD_FEN)
 - **Heroic Promotion (`+`) & Last Guard:** Pieces attacking the enemy Commander (or remaining as a side's sole non-commander piece) promote to Heroic, gaining `+1` movement/capture range and 45° diagonal movement. Heroic Air Force gains stealth and ignores all enemy air defense.
 - **Flying General (Commander Exposure):** Bare Commanders cannot face each other on an unobstructed rank or file. Exposure is exempt whenever either Commander is carried inside a Tank, Air Force, Headquarter, or Navy.
 
-### Victory & Draw Conditions
+### Victory, Draw & Material Scoring
 
 - **Win (`1-0` / `0-1`):** Checkmate (`is_checkmate()`) or direct Commander capture (`is_commander_captured()`).
 - **Draw (`1/2-1/2`):** Stalemate (`is_stalemate()`), 50-move rule (`is_draw_by_fifty_moves()`, resets on `CAPTURE`, `STAY_CAPTURE`, and `SUICIDE_CAPTURE`), or threefold repetition (`is_threefold_repetition()`, matching board placement and active turn).
+- **Material Score:** Use `PIECE_VALUES` (`I/E/G/M=10`, `T/S=20`, `A=30`, `F=40`, `N=80`, `C=100`, `H=0`, plus `HEROIC_VALUE_BONUS=10`) and `game.material_score(color, include_heroic_bonus=True)` to sum a side's pieces (including pieces carried in stacks; `530` per side in standard setup, `510` in the 17-piece variant).
+
+```python
+from cotulenh import HEROIC_VALUE_BONUS, PIECE_VALUES, Color, CoTuLenh
+
+game = CoTuLenh()
+print(game.material_score(Color.RED), PIECE_VALUES, HEROIC_VALUE_BONUS)
+```
 
 ## License
 

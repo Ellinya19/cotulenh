@@ -187,8 +187,8 @@ def get_piece_movement_config(piece_type: PieceType, is_hero: bool) -> PieceMove
         return base
 
     if piece_type is PieceType.HEADQUARTER:
-        move_range: float = 1
-        capture_range = 1
+        move_range: float = 2
+        capture_range = 2
     else:
         move_range = math.inf if math.isinf(base.move_range) else base.move_range + 1
         capture_range = base.capture_range + 1
@@ -289,8 +289,8 @@ def _can_commander_capture_enemy_commander(
     )
 
 
-def _can_commander_capture_at(current_range: int) -> bool:
-    return current_range <= 1
+def _can_commander_capture_at(current_range: int, capture_range: int) -> bool:
+    return current_range <= capture_range
 
 
 def _should_block_commander_slide(
@@ -313,8 +313,15 @@ def _should_block_commander_slide(
     return False
 
 
-def _is_piece_blocking(move_ignores_blocking: bool) -> bool:
-    return not move_ignores_blocking
+def _is_piece_blocking(
+    target_piece: Piece,
+    piece_type: PieceType,
+    us: Color,
+    move_ignores_blocking: bool,
+) -> bool:
+    if move_ignores_blocking:
+        return False
+    return not (piece_type is PieceType.NAVY and target_piece.color is us)
 
 
 def _should_stop_ray_at_piece(
@@ -405,8 +412,9 @@ def _determine_capture_options(
     to_sq: int,
     stay_mask: bytes,
     is_deploy_move: bool,
+    terrain_blocked_movement: bool = False,
 ) -> tuple[bool, bool]:
-    if not stay_mask[to_sq]:
+    if not stay_mask[to_sq] or (piece_type is PieceType.NAVY and terrain_blocked_movement):
         return False, True
     if piece_type is PieceType.AIR_FORCE and not is_deploy_move:
         if target_piece.type is PieceType.AIR_FORCE:
@@ -428,6 +436,7 @@ def _handle_capture_logic(
     is_commander: bool,
     is_navy: bool,
     stay_mask: bytes,
+    terrain_blocked_movement: bool = False,
 ) -> None:
     us = piece_data.color
 
@@ -435,13 +444,18 @@ def _handle_capture_logic(
         add_move(moves, us, from_sq, to_sq, piece_data, target_piece, MoveFlag.SUICIDE_CAPTURE)
         return
 
-    if is_commander and not _can_commander_capture_at(current_range):
+    if is_commander and not _can_commander_capture_at(current_range, config.capture_range):
         return
     if is_navy and not _can_navy_capture_at(current_range, target_piece.type, config.capture_range):
         return
 
     add_normal, add_stay = _determine_capture_options(
-        piece_data.type, target_piece, to_sq, stay_mask, is_deploy_move
+        piece_data.type,
+        target_piece,
+        to_sq,
+        stay_mask,
+        is_deploy_move,
+        terrain_blocked_movement,
     )
     if add_normal:
         add_move(moves, us, from_sq, to_sq, piece_data, target_piece, MoveFlag.CAPTURE)
@@ -537,15 +551,21 @@ def generate_moves_in_direction(
                     is_commander,
                     is_navy,
                     stay_mask,
+                    terrain_blocked_movement,
                 )
 
             if target_color is us:
                 combined_piece = combine_pieces([piece_data, target_piece])
                 if combined_piece is not None and combined_piece.carrying:
                     combined_mask = get_movement_mask(combined_piece.type)
+                    can_board_navy_over_sea = (
+                        is_commander
+                        and target_piece.type is PieceType.NAVY
+                        and combined_piece.type is PieceType.NAVY
+                    )
                     if (
                         current_range <= move_range
-                        and not terrain_blocked_movement
+                        and (not terrain_blocked_movement or can_board_navy_over_sea)
                         and not piece_blocked_movement
                         and combined_mask[to_sq]
                     ):
@@ -559,7 +579,7 @@ def generate_moves_in_direction(
                             MoveFlag.COMBINATION,
                         )
 
-            if _is_piece_blocking(move_ignores_blocking):
+            if _is_piece_blocking(target_piece, piece_type, us, move_ignores_blocking):
                 piece_blocked_movement = True
 
             if _should_stop_ray_at_piece(

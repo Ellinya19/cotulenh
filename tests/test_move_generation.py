@@ -128,7 +128,7 @@ def test_offsets_and_movement_configs() -> None:
     assert hq.move_range == 0 and hq.capture_range == 0 and not hq.can_move_diagonal
 
     hero_hq = get_piece_movement_config(PieceType.HEADQUARTER, True)
-    assert hero_hq.move_range == 1 and hero_hq.capture_range == 1 and hero_hq.can_move_diagonal
+    assert hero_hq.move_range == 2 and hero_hq.capture_range == 2 and hero_hq.can_move_diagonal
 
     hero_inf = get_piece_movement_config(PieceType.INFANTRY, True)
     assert hero_inf.move_range == 2 and hero_inf.capture_range == 2 and hero_inf.can_move_diagonal
@@ -157,11 +157,29 @@ def test_infantry_militia_tank_and_hq_movement() -> None:
         "h3",
     }
 
-    # Regular HQ cannot move; Heroic HQ moves 1 square in all 8 directions
+    # Regular HQ cannot move; Heroic HQ moves 1-2 squares in all 8 directions
     game.put(make_piece(PieceType.HEADQUARTER, Color.RED), "i3")
     assert generate_moves(game, filter_square="i3") == []
     game.put(make_piece(PieceType.HEADQUARTER, Color.RED, heroic=True), "i3")
-    assert len(generate_moves(game, filter_square="i3")) == 8
+    hero_hq_dests = _dests(generate_moves(game, filter_square="i3"))
+    assert {
+        "i4",
+        "i5",
+        "i2",
+        "i1",
+        "h3",
+        "g3",
+        "j3",
+        "k3",
+        "h4",
+        "g5",
+        "j4",
+        "k5",
+        "h2",
+        "g1",
+        "j2",
+        "k1",
+    } == hero_hq_dests
 
     # Tank moves up to 2 squares orthogonally and stops at blocking piece
     game.put(make_piece(PieceType.TANK, Color.RED), "e8")

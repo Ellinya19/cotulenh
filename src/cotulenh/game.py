@@ -61,8 +61,10 @@ from cotulenh.types import (
     DEFAULT_POSITION,
     GRID_SIZE,
     GRID_STRIDE,
+    HEROIC_VALUE_BONUS,
     LAND_MASK,
     NAVY_MASK,
+    PIECE_VALUES,
     SQUARE_MAP,
     VALID_SQUARES,
     AirDefense,
@@ -629,17 +631,7 @@ class CoTuLenh:
                         continue
 
                 command = self._execute_temporarily(move)
-
-                moving_piece = self.get(move.from_square)
-                is_commander_move = (
-                    moving_piece is not None
-                    and moving_piece.type is PieceType.COMMANDER
-                    and not is_deploy
-                )
-                if is_commander_move:
-                    if not self._is_commander_attacked(us):
-                        legal_moves.append(move)
-                elif not self.is_commander_in_danger(us):
+                if not self.is_commander_in_danger(us):
                     legal_moves.append(move)
 
                 command.undo()
@@ -1227,6 +1219,18 @@ class CoTuLenh:
 
     def get_air_defense_influence(self) -> AirDefenseInfluence:
         return get_air_defense_influence(self)
+
+    def material_score(self, color: Color, *, include_heroic_bonus: bool = True) -> int:
+        total = 0
+        for sq in VALID_SQUARES:
+            piece = self._board[sq]
+            if piece is None or piece.color is not color:
+                continue
+            for part in flatten_piece(piece):
+                total += PIECE_VALUES[part.type]
+                if include_heroic_bonus and part.heroic:
+                    total += HEROIC_VALUE_BONUS
+        return total
 
     def move_number(self) -> int:
         return self._move_number

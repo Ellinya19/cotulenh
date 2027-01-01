@@ -81,6 +81,23 @@ HEAVY_PIECES: Final[frozenset[PieceType]] = frozenset(
     {PieceType.ARTILLERY, PieceType.ANTI_AIR, PieceType.MISSILE}
 )
 
+HEROIC_VALUE_BONUS: Final[int] = 10
+PIECE_VALUES: Final[Mapping[PieceType, int]] = MappingProxyType(
+    {
+        PieceType.INFANTRY: 10,
+        PieceType.ENGINEER: 10,
+        PieceType.ANTI_AIR: 10,
+        PieceType.MILITIA: 10,
+        PieceType.TANK: 20,
+        PieceType.MISSILE: 20,
+        PieceType.ARTILLERY: 30,
+        PieceType.AIR_FORCE: 40,
+        PieceType.NAVY: 80,
+        PieceType.COMMANDER: 100,
+        PieceType.HEADQUARTER: 0,
+    }
+)
+
 SYMBOL_TO_ROLE: Final[Mapping[PieceType, Role]] = MappingProxyType(
     {
         PieceType.COMMANDER: Role.COMMANDER,
@@ -267,11 +284,13 @@ __all__ = [
     "GRID_SIZE",
     "GRID_STRIDE",
     "HEAVY_PIECES",
+    "HEROIC_VALUE_BONUS",
     "INITIAL_BOARD_FEN",
     "LAND_MASK",
     "MIXED_FILE_INDEX",
     "NAVY_MASK",
     "PIECE_TYPES",
+    "PIECE_VALUES",
     "RANKS",
     "RANK_SHIFT",
     "RIVER_FILE_INDICES",
